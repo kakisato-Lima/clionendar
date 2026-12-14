@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>記念日カレンダー</title>
+<meta name="claude:search" content="記念日を登録して管理するカレンダーサイト。今日の記念日を大きく表示し、左上のメニューから他の日を見たり、登録したり、〇日後のお知らせを出せる。クリオネをイメージした薄い水色と赤のデザイン。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap">
+<style>
+/* 流氷の海にうかぶクリオネ：透ける水色の地、赤は「中身」として大事な所だけ */
+:root{--bg:#e8f5fb;--bg2:#cfe9f6;--card:#ffffffcc;--ink:#1f3d52;--sub:#57788d;--line:#b4d9ec;--red:#d9485a;--red-soft:#fde3e4;--on-red:#fff;--font:"Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d2231;--bg2:#08161f;--card:#16324699;--ink:#e3f3fb;--sub:#9bbdd0;--line:#2b516a;--red:#ff7481;--red-soft:#48242f;--on-red:#2a0a10;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d2231;--bg2:#08161f;--card:#16324699;--ink:#e3f3fb;--sub:#9bbdd0;--line:#2b516a;--red:#ff7481;--red-soft:#48242f;--on-red:#2a0a10;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:var(--bg) linear-gradient(var(--bg),var(--bg2));color:var(--ink);font:16px/1.7 var(--font)}
+.wrap{max-width:560px;margin:0 auto;padding-block:12px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.top{display:flex;align-items:center;gap:12px}
+.icon{width:44px;height:44px;border:1px solid var(--line);background:var(--card);border-radius:50%;display:grid;place-items:center;flex:none}
+.top span{color:var(--sub);font-size:14px}
+.hero{text-align:center;padding-block:20px 8px}
+.clione{width:92px;height:110px;animation:float 5s ease-in-out infinite}
+.wing{transform-origin:50px 46px;animation:flap 1.8s ease-in-out infinite}
+.wing.r{animation-name:flapr}
+@keyframes float{50%{transform:translateY(-8px)}}
+@keyframes flap{50%{transform:rotate(16deg)}}
+@keyframes flapr{50%{transform:rotate(-16deg)}}
+@media (prefers-reduced-motion:reduce){.clione,.wing{animation:none}}
+h1{font-size:clamp(26px,8vw,36px);margin:8px 0 0;letter-spacing:.04em}
+h2{font-size:20px;margin:16px 0 12px}
+.date{color:var(--sub);margin:0}
+ul{list-style:none;margin:16px 0;padding:0;display:grid;gap:10px}
+li,.empty,form,.cal{background:var(--card);border:1px solid var(--line);border-radius:18px}
+li{display:flex;align-items:center;gap:8px;padding:12px 14px}
+li div{flex:1;min-width:0;overflow-wrap:anywhere}
+li b{font-size:18px}
+li small{display:block;color:var(--sub)}
+.empty{padding:20px;text-align:center;color:var(--sub);margin:16px 0}
+.soon li{background:var(--red-soft);border-color:transparent}
+.soon em{font-style:normal;color:var(--red);font-weight:700;font-size:20px}
+.id{font-size:18px;user-select:all;overflow-wrap:anywhere}
+.wide{width:100%}
+.mini{border:1px solid var(--line);background:none;border-radius:99px;padding:4px 10px;font-size:13px;white-space:nowrap}
+.mini[aria-pressed="true"],.mini.danger{border-color:var(--red);color:var(--red)}
+.main{background:var(--red);color:var(--on-red);border:0;border-radius:99px;padding:12px;font-weight:700}
+form{display:grid;gap:12px;padding:18px}
+label{display:grid;gap:4px;font-weight:500}
+label.check{display:flex;align-items:center;gap:8px}
+input[type=text],input[type=date]{width:100%;min-width:0;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--red)}
+.cal{padding:12px}
+.month{display:flex;justify-content:space-between;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;margin-top:8px}
+.grid span{font-size:12px;color:var(--sub)}
+.grid button{aspect-ratio:1;border:0;background:none;border-radius:50%;padding:0;position:relative;font-variant-numeric:tabular-nums}
+.grid button.has::after{content:"";position:absolute;bottom:4px;left:calc(50% - 3px);width:6px;height:6px;border-radius:50%;background:var(--red)}
+.grid button.today{border:2px solid var(--red)}
+.grid button[aria-pressed="true"]{background:var(--red);color:var(--on-red)}
+.grid button[aria-pressed="true"]::after{background:var(--on-red)}
+.shade{position:fixed;inset:0;background:#0006;z-index:20}
+nav{position:fixed;top:0;bottom:0;left:0;width:min(270px,80vw);background:var(--bg);z-index:21;padding:calc(env(safe-area-inset-top,0px) + 20px) 16px 16px calc(env(safe-area-inset-left,0px) + 16px);display:flex;flex-direction:column;gap:8px}
+nav button{text-align:left;border:0;background:none;border-radius:12px;padding:12px}
+nav button[aria-current="page"]{background:var(--red-soft);color:var(--red);font-weight:700}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <button class="icon" id="menuBtn" aria-label="メニューを開く">
+      <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+    <span id="crumb"></span>
+  </header>
+  <main id="view"></main>
+</div>
+<div class="shade" id="shade" hidden></div>
+<nav id="menu" hidden aria-label="メニュー">
+  <button data-go="home">今日の記念日</button>
+  <button data-go="days">他の日を見る</button>
+  <button data-go="add">記念日を登録</button>
+  <button data-go="notice">〇日後のお知らせ</button>
+  <button data-go="sync">IDで保存</button>
+</nav>
+
+<script>
+// ↓ IDで保存を使うときは、Supabaseの2つをここに貼る（secretキーは絶対に貼らない）
+const SUPABASE_URL = "https://huvlnmzmpokkysusmibl.supabase.co";   // 例: https://xxxx.supabase.co
+const SUPABASE_KEY = "sb_publishable_MQIJ4oql2CTkvpnHcht7qg_kg7gdwB3";   // publishable キー（または anon キー）
+
+const NOTICE_DAYS = 60;
+const KEY = "kinenbi-v1";
+const $ = id => document.getElementById(id);
+let items = [];
+try { items = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) {}
+let saveFailed = false;
+function store(key, value) {
+  try { value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value); return true; }
+  catch (e) { return false; }
+}
+function read(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+
+let syncId = read(KEY + "-id"), version = 0, busy = false, message = "";
+
+async function rpc(name, body) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
+    method: "POST",
+    headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  if (!res.ok) throw new Error(res.status);
+  return res.json();
+}
+
+// サーバーから読み込む（IDがなければ null）
+async function load(id) {
+  const rows = await rpc("kinenbi_load", { p_id: id });
+  return rows[0] || null;
+}
+
+// 一覧を保存する。IDを使っているときは、サーバーに保存できたら反映する
+async function save(next) {
+  if (busy) return false;
+  busy = true; message = "";
+  try {
+    if (syncId) {
+      const v = await rpc("kinenbi_save", { p_id: syncId, p_items: next, p_version: version });
+      if (v === null) { await refresh(); message = "ほかの端末で変更があったので読み込み直しました。もう一度操作してね。"; return false; }
+      version = v;
+    }
+    items = next;
+    saveFailed = !store(KEY, JSON.stringify(items));
+    return true;
+  } catch (e) {
+    message = "サーバーに保存できませんでした。通信を確認して、もう一度試してね。";
+    return false;
+  } finally { busy = false; }
+}
+
+async function refresh() {
+  if (!syncId) return;
+  try {
+    const row = await load(syncId);
+    if (!row) return;
+    items = row.items; version = row.version;
+    store(KEY, JSON.stringify(items));
+  } catch (e) { message = "サーバーから読み込めませんでした。前回の内容を表示しています。"; }
+}
+
+// 当てられにくいランダムなID
+function newId() {
+  const chars = "abcdefghjkmnpqrstuvwxyz23456789";
+  return [...crypto.getRandomValues(new Uint8Array(20))].map(n => chars[n % chars.length]).join("").match(/.{5}/g).join("-");
+}
+
+const today = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
+const parse = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const fmt = d => `${d.getMonth() + 1}月${d.getDate()}日（${"日月火水木金土"[d.getDay()]}）`;
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+// その年の記念日の日付（2/29は、うるう年でない年は2/28）
+function inYear(item, year) {
+  const b = parse(item.date);
+  const last = new Date(year, b.getMonth() + 1, 0).getDate();
+  return new Date(year, b.getMonth(), Math.min(b.getDate(), last));
+}
+function isOn(item, day) {
+  if (!item.yearly) return +parse(item.date) === +day;
+  return day.getFullYear() >= parse(item.date).getFullYear() && +inYear(item, day.getFullYear()) === +day;
+}
+// 次に来る日（もう来ないなら null）
+function nextDate(item) {
+  const t = today(), start = parse(item.date);
+  if (!item.yearly) return start >= t ? start : null;
+  if (start >= t) return start;
+  const d = inYear(item, t.getFullYear());
+  return d >= t ? d : inYear(item, t.getFullYear() + 1);
+}
+const daysUntil = d => Math.round((d - today()) / 86400000);
+function sub(item, day) {
+  const n = day.getFullYear() - parse(item.date).getFullYear();
+  return item.yearly ? (n > 0 ? `${n}周年` : "毎年") : "この日だけ";
+}
+
+let view = "home", picked = today(), month = new Date(picked.getFullYear(), picked.getMonth(), 1), editing = null, confirming = null;
+
+function row(i, small, buttons) {
+  return `<li><div><b>${esc(i.name)}</b><small>${small}</small></div>${buttons || ""}</li>`;
+}
+const manage = i => `<button class="mini" data-edit="${i.id}">編集</button><button class="mini ${confirming === i.id ? "danger" : ""}" data-del="${i.id}">${confirming === i.id ? "本当に消す" : "削除"}</button>`;
+
+const clione = `<svg class="clione" viewBox="0 0 100 120" aria-hidden="true">
+<g fill="#8fd0ee" fill-opacity=".55" stroke="#6bb8dc" stroke-width="1.5">
+<path class="wing" d="M42 48C20 30 4 38 8 52s22 12 34 4z"/><path class="wing r" d="M58 48c22-18 38-10 34 4s-22 12-34 4z"/>
+<path d="M50 6c-6 0-8 4-10 0-3 4-4 10-2 16s6 9 5 14c-6 10-7 30-3 46 3 14 7 26 10 32 3-6 7-18 10-32 4-16 3-36-3-46-1-5 3-8 5-14s1-12-2-16c-2 4-4 0-10 0z"/></g>
+<g fill="#e4495c"><ellipse cx="50" cy="56" rx="7" ry="15"/><circle cx="50" cy="24" r="5"/></g></svg>`;
+
+const views = {
+  home() {
+    const t = today();
+    const now = items.filter(i => isOn(i, t));
+    const soon = items.filter(i => i.notice).map(i => [i, nextDate(i)])
+      .filter(([, d]) => d && daysUntil(d) > 0 && daysUntil(d) <= NOTICE_DAYS).sort((a, b) => a[1] - b[1]);
+    return `<section class="hero">${clione}<p class="date">${fmt(t)}</p><h1>今日の記念日は</h1></section>
+    ${now.length ? `<ul>${now.map(i => row(i, sub(i, t))).join("")}</ul>` : `<p class="empty">今日の記念日はまだありません。<br>左上のメニューから登録できます。</p>`}
+    ${soon.length ? `<ul class="soon">${soon.map(([i, d]) => `<li><div><em>${daysUntil(d)}日後</em>に<b>${esc(i.name)}</b>があります<small>${fmt(d)}</small></div></li>`).join("")}</ul>` : ""}`;
+  },
+  days() {
+    const y = month.getFullYear(), m = month.getMonth();
+    let cells = [..."日月火水木金土"].map(w => `<span>${w}</span>`).join("") + "<i></i>".repeat(month.getDay());
+    for (let d = 1; d <= new Date(y, m + 1, 0).getDate(); d++) {
+      const day = new Date(y, m, d);
+      cells += `<button data-day="${d}" class="${items.some(i => isOn(i, day)) ? "has" : ""} ${+day === +today() ? "today" : ""}" aria-pressed="${+day === +picked}">${d}</button>`;
+    }
+    const list = items.filter(i => isOn(i, picked));
+    return `<h2>他の日を見る</h2><div class="cal"><div class="month">
+      <button class="mini" data-month="-1">前の月</button><b>${y}年${m + 1}月</b><button class="mini" data-month="1">次の月</button></div>
+      <div class="grid">${cells}</div></div><h2>${fmt(picked)}の記念日</h2>
+      ${list.length ? `<ul>${list.map(i => row(i, sub(i, picked), manage(i))).join("")}</ul>` : `<p class="empty">この日の記念日はありません。</p>`}`;
+  },
+  add() {
+    const i = items.find(x => x.id === editing);
+    const p = n => String(n).padStart(2, "0");
+    const date = i ? i.date : `${picked.getFullYear()}-${p(picked.getMonth() + 1)}-${p(picked.getDate())}`;
+    return `<h2>${i ? "記念日を編集" : "記念日を登録"}</h2><form id="form">
+      <label>なまえ<input type="text" id="name" required maxlength="40" placeholder="例：サイトを作った日" value="${i ? esc(i.name) : ""}"></label>
+      <label>日付<input type="date" id="date" required value="${date}"></label>
+      <label class="check"><input type="checkbox" id="yearly" ${!i || i.yearly ? "checked" : ""}>毎年くりかえす</label>
+      <label class="check"><input type="checkbox" id="notice" ${i && i.notice ? "checked" : ""}>60日前からホームに「〇日後」を出す</label>
+      <button class="main">${i ? "保存する" : "登録する"}</button></form>`;
+  },
+  sync() {
+    if (!SUPABASE_URL || !SUPABASE_KEY) return `<h2>IDで保存</h2><p class="empty">まだサーバーの設定がされていません。</p>`;
+    if (syncId) return `<h2>IDで保存</h2><div class="empty"><p>あなたのID</p><p><b class="id">${esc(syncId)}</b></p>
+      <button class="mini" data-sync="copy">コピー</button> <button class="mini" data-sync="off">この端末から外す</button>
+      <p>別の端末でこのIDを入れると、同じ記念日が見られます。<br>IDを知っている人は見たり消したりできるので、人に教えないでね。<br>忘れると戻せないので、メモしておいてね。</p></div>`;
+    return `<h2>IDで保存</h2><p class="empty">IDを知っている人は、記念日を見たり消したりできます。人に教えないでね。<br>IDを忘れると戻せないので、作ったらメモしてね。</p><p><button class="main wide" data-sync="new">新しいIDを作って保存する</button></p>
+      <form id="idForm"><label>IDを持っている場合<input type="text" id="syncInput" required autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+      <p class="date">この端末に登録ずみの記念日は、そのIDの中身に追加されます。</p><button class="main">読み込む</button></form>`;
+  },
+  notice() {
+    const list = items.map(i => [i, nextDate(i)]).sort((a, b) => (a[1] || Infinity) - (b[1] || Infinity));
+    return `<h2>〇日後のお知らせ</h2><p class="date">「表示中」にしたものが、${NOTICE_DAYS}日前になるとホームに出ます。</p>
+    ${list.length ? `<ul>${list.map(([i, d]) => row(i, d ? (daysUntil(d) ? `${daysUntil(d)}日後・${fmt(d)}` : "今日") : "終わりました",
+      `<button class="mini" data-notice="${i.id}" aria-pressed="${i.notice}">${i.notice ? "表示中" : "表示する"}</button>`)).join("")}</ul>`
+    : `<p class="empty">まだ記念日がありません。先に登録してね。</p>`}`;
+  }
+};
+
+const names = { home: "ホーム", days: "他の日を見る", add: "記念日を登録", notice: "〇日後のお知らせ", sync: "IDで保存" };
+function render() {
+  $("crumb").textContent = names[view];
+  $("view").innerHTML = (saveFailed ? `<p class="empty">このブラウザでは保存できませんでした。閉じると消えます。</p>` : "") + (message ? `<p class="empty" role="status">${message}</p>` : "") + views[view]();
+  document.querySelectorAll("nav button").forEach(b => b.dataset.go === view ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+}
+function menu(open) { $("menu").hidden = $("shade").hidden = !open; }
+
+$("menuBtn").onclick = () => menu(true);
+$("shade").onclick = () => menu(false);
+document.addEventListener("keydown", e => { if (e.key === "Escape") menu(false); });
+
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  const d = b.dataset;
+  if (d.go) { view = d.go; editing = confirming = null; message = ""; menu(false); }
+  else if (d.sync === "new") {
+    syncId = newId(); version = 0;
+    if (await save(items)) store(KEY + "-id", syncId); else syncId = null;
+  }
+  else if (d.sync === "off") { syncId = null; version = 0; store(KEY + "-id", null); message = "IDを外しました。記念日はこの端末に残っています。"; }
+  else if (d.sync === "copy") {
+    try { await navigator.clipboard.writeText(syncId); message = "コピーしました。"; }
+    catch (err) { message = "コピーできなかったので、IDを長押しして選んでね。"; }
+  }
+  else if (d.month) { month = new Date(month.getFullYear(), month.getMonth() + Number(d.month), 1); picked = month; confirming = null; }
+  else if (d.day) { picked = new Date(month.getFullYear(), month.getMonth(), Number(d.day)); confirming = null; }
+  else if (d.edit) { editing = d.edit; view = "add"; }
+  else if (d.del) {
+    if (confirming === d.del) { confirming = null; await save(items.filter(i => i.id !== d.del)); }
+    else confirming = d.del;
+  }
+  else if (d.notice) await save(items.map(i => i.id === d.notice ? { ...i, notice: !i.notice } : i));
+  else return;
+  render();
+});
+
+document.addEventListener("submit", async e => {
+  e.preventDefault();
+  if (e.target.id === "idForm") {
+    const id = $("syncInput").value.trim().toLowerCase();
+    message = "";
+    try {
+      const row = await load(id);
+      if (!row) message = "そのIDは見つかりませんでした。";
+      else {
+        const ids = new Set(row.items.map(i => i.id));
+        const extra = items.filter(i => !ids.has(i.id));
+        syncId = id; version = row.version;
+        if (await save([...row.items, ...extra])) { store(KEY + "-id", id); message = "読み込みました。"; }
+        else syncId = null;
+      }
+    } catch (err) { message = "サーバーにつながりませんでした。"; }
+    render();
+    return;
+  }
+  const name = $("name").value.trim();
+  if (!name || !$("date").value) return;
+  const data = { id: editing || String(Date.now()), name, date: $("date").value, yearly: $("yearly").checked, notice: $("notice").checked };
+  const ok = await save(editing ? items.map(i => i.id === editing ? data : i) : [...items, data]);
+  // 失敗したときは入力を残したまま、メッセージだけ出す
+  if (!ok) { $("view").insertAdjacentHTML("afterbegin", `<p class="empty" role="status">${message}</p>`); return; }
+  picked = nextDate(data) || parse(data.date);
+  month = new Date(picked.getFullYear(), picked.getMonth(), 1);
+  editing = null;
+  view = "days";
+  render();
+});
+
+render();
+refresh().then(() => { if (view !== "add") render(); });
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) refresh().then(() => { if (view !== "add" && view !== "sync") render(); });
+});
+</script>
+</body>
+</html>
